@@ -63,6 +63,8 @@
   .b-ok { background: var(--ok-soft); color: var(--ok); }
   .b-soon { background: var(--warn-soft); color: var(--warn); }
   .b-exp { background: var(--bad-soft); color: var(--bad); }
+  .b-pause { background: var(--line); color: var(--sub); }
+  .card.paused { opacity: .75; }
   .meta { margin-top: 8px; font-size: 13px; color: var(--sub); display: flex; justify-content: space-between; align-items: center; }
   .memo { margin-top: 6px; font-size: 13px; color: var(--sub); }
   .btn { border: 0; border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
@@ -141,6 +143,7 @@
     <textarea id="f-memo" class="in" rows="3" placeholder="특이사항, 연락 메모 등"></textarea>
     <div class="actions">
       <button class="btn ghost" id="b-ext">+1개월 연장</button>
+      <button class="btn ghost" id="b-pause">⏸ 정지</button>
       <button class="btn danger" id="b-del">삭제</button>
     </div>
     <div class="actions">
@@ -218,14 +221,19 @@ function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slic
 
 function calc(m) {
   var t = new Date(); t.setHours(0, 0, 0, 0);
-  var days = Math.round((p(m.expire) - t) / 86400000);
   var s = p(m.start), e = p(m.expire);
   var months = (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth() - (e.getDate() < s.getDate() ? 1 : 0);
+  if (m.paused) { // 정지 중에는 정지한 날 기준으로 남은 일수를 고정해서 보여줌
+    var remain = Math.max(0, Math.round((e - p(m.pausedOn || ymd(t))) / 86400000));
+    return { days: remain, months: Math.max(months, 1), status: 'pause' };
+  }
+  var days = Math.round((e - t) / 86400000);
   var status = days < 0 ? 'exp' : days <= SOON_DAYS ? 'soon' : 'ok';
   return { days: days, months: Math.max(months, 1), status: status };
 }
 
 function dayText(c) {
+  if (c.status === 'pause') return '⏸ 정지 · 남은 ' + c.days + '일';
   if (c.status === 'exp') return '만료 ' + (-c.days) + '일 경과';
   return c.days === 0 ? 'D-Day' : 'D-' + c.days;
 }
@@ -237,14 +245,17 @@ function render() {
 
   $('summary').innerHTML =
     stat('all', '전체 회원', cnt.all, '') + stat('soon', '만료 임박', cnt.soon, 'soon') + stat('exp', '만료됨', cnt.exp, 'exp');
-  $('chips').innerHTML = [['all', '전체'], ['ok', '진행 중'], ['soon', '임박'], ['exp', '만료']].map(function (c) {
+  $('chips').innerHTML = [['all', '전체'], ['ok', '진행 중'], ['soon', '임박'], ['exp', '만료'], ['pause', '정지']].map(function (c) {
     return '<button class="chip' + (filter === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>';
   }).join('');
 
   var q = $('q').value.trim().toLowerCase();
   var rows = all.filter(function (m) {
     return (filter === 'all' || m.status === filter) && (!q || m.name.toLowerCase().indexOf(q) >= 0);
-  }).sort(function (a, b) { return a.days - b.days; });
+  }).sort(function (a, b) {
+    if ((a.status === 'pause') !== (b.status === 'pause')) return a.status === 'pause' ? 1 : -1; // 정지 회원은 맨 아래
+    return a.days - b.days;
+  });
 
   $('list').innerHTML = rows.length ? '<div class="grid">' + rows.map(card).join('') + '</div>'
     : '<div class="empty">표시할 회원이 없어요</div>';
@@ -255,12 +266,14 @@ function stat(key, label, n, cls) {
 }
 
 function card(m) {
-  return '<div class="card" data-row="' + m.row + '">' +
+  var paused = m.status === 'pause';
+  return '<div class="card' + (paused ? ' paused' : '') + '" data-row="' + m.row + '">' +
     '<div class="top"><div class="name">' + esc(m.name) + '</div>' +
     '<div class="badges"><span class="badge b-month">' + m.months + '개월차</span>' +
     '<span class="badge b-' + m.status + '">' + dayText(m) + '</span></div></div>' +
-    '<div class="meta"><span>만료 ' + m.expire.replace(/-/g, '.') + '</span>' +
-    '<button class="btn ghost" data-ext="' + m.row + '">+1개월 연장</button></div>' +
+    '<div class="meta"><span>' + (paused ? '정지일 ' + m.pausedOn.replace(/-/g, '.') : '만료 ' + m.expire.replace(/-/g, '.')) + '</span>' +
+    (paused ? '<button class="btn" data-res="' + m.row + '">▶ 재개</button>'
+            : '<button class="btn ghost" data-ext="' + m.row + '">+1개월 연장</button>') + '</div>' +
     (m.memo ? '<div class="memo">📝 ' + esc(m.memo) + '</div>' : '') + '</div>';
 }
 
@@ -290,7 +303,10 @@ function openForm(row) {
   $('f-paid').value = m ? m.paid : today;
   $('f-exp').value = m ? m.expire : '';
   $('f-memo').value = m ? m.memo : '';
-  $('b-ext').style.display = $('b-del').style.display = m ? '' : 'none';
+  $('b-del').style.display = m ? '' : 'none';
+  $('b-ext').style.display = m && !m.paused ? '' : 'none';
+  $('b-pause').style.display = m ? '' : 'none';
+  $('b-pause').textContent = m && m.paused ? '▶ 재개' : '⏸ 정지';
   $('ov').classList.add('show');
 }
 function closeForm() { $('ov').classList.remove('show'); }
@@ -300,9 +316,20 @@ function extend(row) {
   if (confirm(m.name + ' 님을 1개월 연장할까요?')) run('extend', { row: row }, '연장 완료');
 }
 
+function resume(row) {
+  var m = find(row);
+  if (confirm(m.name + ' 님을 재개할까요?\n오늘부터 남은 기간이 다시 계산돼요.')) run('resume', { row: row }, '재개 완료');
+}
+function pause(row) {
+  var m = find(row);
+  if (confirm(m.name + ' 님을 일시정지할까요?\n남은 기간은 그대로 보관돼요.')) run('pause', { row: row }, '정지 완료');
+}
+
 document.addEventListener('click', function (e) {
   var ext = e.target.closest('[data-ext]');
   if (ext) { e.stopPropagation(); return extend(+ext.dataset.ext); }
+  var res = e.target.closest('[data-res]');
+  if (res) { e.stopPropagation(); return resume(+res.dataset.res); }
   var f = e.target.closest('[data-f]');
   if (f) { filter = f.dataset.f; return render(); }
   var c = e.target.closest('[data-row]');
@@ -325,6 +352,11 @@ $('b-save').onclick = function () {
   closeForm(); run('save', { member: m }, '저장 완료');
 };
 $('b-ext').onclick = function () { closeForm(); extend(editing); };
+$('b-pause').onclick = function () {
+  var row = editing, m = find(row);
+  closeForm();
+  m.paused ? resume(row) : pause(row);
+};
 $('b-del').onclick = function () {
   var m = find(editing);
   if (confirm(m.name + ' 님을 삭제할까요? 되돌릴 수 없어요.')) { closeForm(); run('delete', { row: editing }, '삭제 완료'); }
