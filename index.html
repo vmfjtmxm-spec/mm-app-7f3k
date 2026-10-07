@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>회원관리</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="회원관리">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f4f5f9; --card: #fff; --text: #1b1d29; --sub: #6b7080; --line: #e5e7ee;
+    --brand: #4f46e5; --brand-soft: #eceafd;
+    --ok: #0f9d6b; --ok-soft: #dcf5ea;
+    --warn: #d97706; --warn-soft: #fdebd0;
+    --bad: #dc2626; --bad-soft: #fde2e2;
+    --shadow: 0 1px 3px rgba(20,20,50,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12131a; --card: #1c1e29; --text: #eceef6; --sub: #9a9fb3; --line: #2b2e3d;
+      --brand: #8b85ff; --brand-soft: #2a2859;
+      --ok: #3ddc9f; --ok-soft: #14382c;
+      --warn: #fbbf24; --warn-soft: #43320f;
+      --bad: #ff7b7b; --bad-soft: #4a1d1d;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: 16px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px calc(env(safe-area-inset-bottom) + 110px); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: calc(env(safe-area-inset-top) + 14px) 0 10px; }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  h1 { margin: 0; font-size: 22px; }
+  .link { background: none; border: 0; color: var(--sub); font-size: 13px; padding: 6px; cursor: pointer; }
+  .search { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 16px; }
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; }
+  .stat { background: var(--card); border-radius: 14px; padding: 12px; text-align: center; box-shadow: var(--shadow);
+    border: 2px solid transparent; cursor: pointer; }
+  .stat.on { border-color: var(--brand); }
+  .stat b { display: block; font-size: 26px; }
+  .stat span { font-size: 13px; color: var(--sub); }
+  .stat.soon b { color: var(--warn); } .stat.exp b { color: var(--bad); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; }
+  .chip { flex: none; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 14px; cursor: pointer; }
+  .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); cursor: pointer; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .name { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badges { display: flex; gap: 6px; flex: none; }
+  .badge { padding: 4px 9px; border-radius: 99px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .b-month { background: var(--brand-soft); color: var(--brand); }
+  .b-ok { background: var(--ok-soft); color: var(--ok); }
+  .b-soon { background: var(--warn-soft); color: var(--warn); }
+  .b-exp { background: var(--bad-soft); color: var(--bad); }
+  .meta { margin-top: 8px; font-size: 13px; color: var(--sub); display: flex; justify-content: space-between; align-items: center; }
+  .memo { margin-top: 6px; font-size: 13px; color: var(--sub); }
+  .btn { border: 0; border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
+    background: var(--brand); color: #fff; }
+  .btn.ghost { background: var(--brand-soft); color: var(--brand); }
+  .btn.danger { background: var(--bad-soft); color: var(--bad); }
+  .empty { text-align: center; color: var(--sub); padding: 50px 0; }
+  .fab { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 18px); width: 58px; height: 58px;
+    border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 30px; box-shadow: 0 6px 18px rgba(79,70,229,.4); cursor: pointer; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .overlay.show { display: flex; }
+  .sheet { background: var(--card); width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 20px 18px calc(env(safe-area-inset-bottom) + 20px); max-height: 92vh; overflow: auto; }
+  @media (min-width: 700px) { .overlay { align-items: center; } .sheet { border-radius: 20px; } }
+  .sheet h2 { margin: 0 0 14px; font-size: 19px; }
+  label { display: block; font-size: 13px; color: var(--sub); margin: 12px 0 4px; }
+  .in { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; font-family: inherit; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions { display: flex; gap: 8px; margin-top: 18px; }
+  .actions .btn { flex: 1; padding: 13px; font-size: 15px; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 100px); transform: translateX(-50%); background: #222; color: #fff; padding: 11px 18px;
+    border-radius: 99px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: .95; }
+  .loading { text-align: center; color: var(--sub); padding: 60px 0; }
+
+  /* 로그인 화면 */
+  #login { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 24px; }
+  #login.show { display: flex; }
+  .lbox { width: 100%; max-width: 340px; text-align: center; }
+  .lbox img { width: 84px; height: 84px; border-radius: 20px; box-shadow: var(--shadow); }
+  .lbox h2 { margin: 16px 0 6px; font-size: 22px; }
+  .lbox p { margin: 0 0 18px; color: var(--sub); font-size: 14px; line-height: 1.5; }
+  .pin { text-align: center; letter-spacing: 8px; font-size: 24px; }
+  .lbox .btn { width: 100%; margin-top: 12px; padding: 14px; font-size: 16px; }
+  .err { color: var(--bad); font-size: 14px; min-height: 20px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="lbox">
+    <img src="icon-180.png" alt="">
+    <h2 id="l-title">회원관리</h2>
+    <p id="l-desc">PIN을 입력해 주세요.</p>
+    <input id="l-pin" class="in pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="••••••">
+    <input id="l-pin2" class="in pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" placeholder="한 번 더 입력" style="display:none;margin-top:10px">
+    <button class="btn" id="l-go">확인</button>
+    <div class="err" id="l-err"></div>
+  </div>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <header>
+    <div class="head"><h1>회원관리</h1><button class="link" id="logout">로그아웃</button></div>
+    <input id="q" class="search" type="search" placeholder="이름 검색">
+  </header>
+
+  <div class="summary" id="summary"></div>
+  <div class="chips" id="chips"></div>
+  <div id="list"><div class="loading">불러오는 중…</div></div>
+</div>
+
+<button class="fab" id="add" aria-label="회원 추가" style="display:none">+</button>
+
+<div class="overlay" id="ov">
+  <div class="sheet">
+    <h2 id="ttl">회원 추가</h2>
+    <label>이름</label>
+    <input id="f-name" class="in" placeholder="예) 김제팔(김제이)">
+    <div class="row2">
+      <div><label>최초 등록일</label><input id="f-start" class="in" type="date"></div>
+      <div><label>최근 결제일</label><input id="f-paid" class="in" type="date"></div>
+    </div>
+    <label>만료 예정일</label>
+    <input id="f-exp" class="in" type="date">
+    <label>메모</label>
+    <textarea id="f-memo" class="in" rows="3" placeholder="특이사항, 연락 메모 등"></textarea>
+    <div class="actions">
+      <button class="btn ghost" id="b-ext">+1개월 연장</button>
+      <button class="btn danger" id="b-del">삭제</button>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="b-cancel">닫기</button>
+      <button class="btn" id="b-save">저장</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbwpbR93PdNZ5J2PUNw23fx9xvtKQRwnp_uJv4wg81dbvB4O7eeb2SEO7ioC-c4VVfV6/exec';
+var SOON_DAYS = 3;          // 만료 며칠 전부터 '임박'으로 볼지
+var members = [], filter = 'all', editing = null, setupMode = false;
+var $ = function (id) { return document.getElementById(id); };
+
+function getToken() { try { return localStorage.getItem('mm_token') || ''; } catch (e) { return ''; } }
+function setToken(t) { try { t ? localStorage.setItem('mm_token', t) : localStorage.removeItem('mm_token'); } catch (e) {} }
+
+// ---------- 서버 통신 ----------
+function api(action, data) {
+  var body = Object.assign({ action: action, token: getToken() }, data || {});
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' })
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (res.auth) { setToken(''); showLogin(); }
+      return res;
+    });
+}
+
+// ---------- 로그인 ----------
+function showLogin() {
+  $('app').style.display = 'none'; $('add').style.display = 'none';
+  $('login').classList.add('show');
+  $('l-err').textContent = ''; $('l-pin').value = ''; $('l-pin2').value = '';
+  $('l-desc').textContent = '확인하는 중…';
+  api('status').then(function (s) {
+    setupMode = !s.hasPin;
+    $('l-title').textContent = setupMode ? 'PIN 만들기' : '회원관리';
+    $('l-desc').textContent = setupMode ? '앱을 지킬 숫자 6~12자리를 정해 주세요. 이 PIN은 나만 알아야 해요.' : 'PIN을 입력해 주세요.';
+    $('l-pin2').style.display = setupMode ? '' : 'none';
+    $('l-pin').focus();
+  }).catch(function () { $('l-desc').textContent = '서버에 연결하지 못했어요. 인터넷을 확인해 주세요.'; });
+}
+
+function submitLogin() {
+  var pin = $('l-pin').value.trim();
+  if (setupMode && pin !== $('l-pin2').value.trim()) { $('l-err').textContent = '두 PIN이 달라요.'; return; }
+  $('l-go').disabled = true; $('l-err').textContent = '';
+  api(setupMode ? 'setup' : 'login', { pin: pin }).then(function (res) {
+    $('l-go').disabled = false;
+    if (!res.ok) { $('l-err').textContent = res.error || '실패했어요.'; return; }
+    setToken(res.token); enterApp();
+  }).catch(function () { $('l-go').disabled = false; $('l-err').textContent = '서버에 연결하지 못했어요.'; });
+}
+
+function enterApp() {
+  $('login').classList.remove('show');
+  $('app').style.display = ''; $('add').style.display = '';
+  $('list').innerHTML = '<div class="loading">불러오는 중…</div>';
+  load();
+}
+
+function load() {
+  api('list').then(function (res) {
+    if (res.ok) { members = res.members; render(); }
+    else if (!res.auth) $('list').innerHTML = '<div class="empty">불러오기 실패: ' + esc(res.error || '') + '</div>';
+  }).catch(function () { $('list').innerHTML = '<div class="empty">서버에 연결하지 못했어요.</div>'; });
+}
+
+// ---------- 화면 ----------
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function p(s) { var a = s.split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
+function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+
+function calc(m) {
+  var t = new Date(); t.setHours(0, 0, 0, 0);
+  var days = Math.round((p(m.expire) - t) / 86400000);
+  var s = p(m.start), e = p(m.expire);
+  var months = (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth() - (e.getDate() < s.getDate() ? 1 : 0);
+  var status = days < 0 ? 'exp' : days <= SOON_DAYS ? 'soon' : 'ok';
+  return { days: days, months: Math.max(months, 1), status: status };
+}
+
+function dayText(c) {
+  if (c.status === 'exp') return '만료 ' + (-c.days) + '일 경과';
+  return c.days === 0 ? 'D-Day' : 'D-' + c.days;
+}
+
+function render() {
+  var all = members.map(function (m) { return Object.assign({}, m, calc(m)); });
+  var cnt = { all: all.length, soon: 0, exp: 0 };
+  all.forEach(function (m) { if (m.status === 'soon') cnt.soon++; if (m.status === 'exp') cnt.exp++; });
+
+  $('summary').innerHTML =
+    stat('all', '전체 회원', cnt.all, '') + stat('soon', '만료 임박', cnt.soon, 'soon') + stat('exp', '만료됨', cnt.exp, 'exp');
+  $('chips').innerHTML = [['all', '전체'], ['ok', '진행 중'], ['soon', '임박'], ['exp', '만료']].map(function (c) {
+    return '<button class="chip' + (filter === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>';
+  }).join('');
+
+  var q = $('q').value.trim().toLowerCase();
+  var rows = all.filter(function (m) {
+    return (filter === 'all' || m.status === filter) && (!q || m.name.toLowerCase().indexOf(q) >= 0);
+  }).sort(function (a, b) { return a.days - b.days; });
+
+  $('list').innerHTML = rows.length ? '<div class="grid">' + rows.map(card).join('') + '</div>'
+    : '<div class="empty">표시할 회원이 없어요</div>';
+}
+
+function stat(key, label, n, cls) {
+  return '<div class="stat ' + cls + (filter === key ? ' on' : '') + '" data-f="' + key + '"><b>' + n + '</b><span>' + label + '</span></div>';
+}
+
+function card(m) {
+  return '<div class="card" data-row="' + m.row + '">' +
+    '<div class="top"><div class="name">' + esc(m.name) + '</div>' +
+    '<div class="badges"><span class="badge b-month">' + m.months + '개월차</span>' +
+    '<span class="badge b-' + m.status + '">' + dayText(m) + '</span></div></div>' +
+    '<div class="meta"><span>만료 ' + m.expire.replace(/-/g, '.') + '</span>' +
+    '<button class="btn ghost" data-ext="' + m.row + '">+1개월 연장</button></div>' +
+    (m.memo ? '<div class="memo">📝 ' + esc(m.memo) + '</div>' : '') + '</div>';
+}
+
+function toast(msg) {
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(function () { t.classList.remove('show'); }, 2200);
+}
+
+function run(action, data, okMsg) {
+  document.body.style.opacity = .6;
+  api(action, data).then(function (res) {
+    document.body.style.opacity = 1;
+    if (res.ok) { members = res.members; render(); if (okMsg) toast(okMsg); }
+    else if (!res.auth) toast(res.error || '오류가 났어요');
+  }).catch(function () { document.body.style.opacity = 1; toast('서버에 연결하지 못했어요'); });
+}
+
+function find(row) { return members.filter(function (x) { return x.row === row; })[0]; }
+
+function openForm(row) {
+  editing = row || null;
+  var m = row ? find(row) : null;
+  var today = ymd(new Date());
+  $('ttl').textContent = m ? '회원 정보' : '회원 추가';
+  $('f-name').value = m ? m.name : '';
+  $('f-start').value = m ? m.start : today;
+  $('f-paid').value = m ? m.paid : today;
+  $('f-exp').value = m ? m.expire : '';
+  $('f-memo').value = m ? m.memo : '';
+  $('b-ext').style.display = $('b-del').style.display = m ? '' : 'none';
+  $('ov').classList.add('show');
+}
+function closeForm() { $('ov').classList.remove('show'); }
+
+function extend(row) {
+  var m = find(row);
+  if (confirm(m.name + ' 님을 1개월 연장할까요?')) run('extend', { row: row }, '연장 완료');
+}
+
+document.addEventListener('click', function (e) {
+  var ext = e.target.closest('[data-ext]');
+  if (ext) { e.stopPropagation(); return extend(+ext.dataset.ext); }
+  var f = e.target.closest('[data-f]');
+  if (f) { filter = f.dataset.f; return render(); }
+  var c = e.target.closest('[data-row]');
+  if (c) openForm(+c.dataset.row);
+});
+$('q').addEventListener('input', render);
+$('add').onclick = function () { openForm(); };
+$('b-cancel').onclick = closeForm;
+$('ov').addEventListener('click', function (e) { if (e.target === $('ov')) closeForm(); });
+$('f-start').addEventListener('change', function () {
+  if (!editing && $('f-start').value) {
+    $('f-paid').value = $('f-start').value;
+    var d = p($('f-start').value); d.setMonth(d.getMonth() + 1);
+    $('f-exp').value = ymd(d);
+  }
+});
+$('b-save').onclick = function () {
+  var m = { row: editing, name: $('f-name').value, start: $('f-start').value, paid: $('f-paid').value, expire: $('f-exp').value, memo: $('f-memo').value };
+  if (!m.name.trim() || !m.start || !m.expire) return toast('이름과 날짜를 입력해 주세요');
+  closeForm(); run('save', { member: m }, '저장 완료');
+};
+$('b-ext').onclick = function () { closeForm(); extend(editing); };
+$('b-del').onclick = function () {
+  var m = find(editing);
+  if (confirm(m.name + ' 님을 삭제할까요? 되돌릴 수 없어요.')) { closeForm(); run('delete', { row: editing }, '삭제 완료'); }
+};
+$('logout').onclick = function () {
+  if (!confirm('로그아웃할까요?')) return;
+  api('logout').then(function () { setToken(''); showLogin(); });
+};
+$('l-go').onclick = submitLogin;
+['l-pin', 'l-pin2'].forEach(function (id) {
+  $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') submitLogin(); });
+});
+
+// 앱을 다시 열 때(홈 화면 앱이 백그라운드에서 돌아올 때) 데이터 새로고침
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && getToken() && $('app').style.display !== 'none') load();
+});
+
+if (getToken()) enterApp(); else showLogin();
+</script>
+</body>
+</html>
