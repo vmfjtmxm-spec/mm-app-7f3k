@@ -72,6 +72,11 @@
   .btn.ghost { background: var(--brand-soft); color: var(--brand); }
   .btn.danger { background: var(--bad-soft); color: var(--bad); }
   .empty { text-align: center; color: var(--sub); padding: 50px 0; }
+  .sec { display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px; font-size: 16px; font-weight: 700; }
+  .sec:first-child { margin-top: 0; }
+  .sec .n { padding: 2px 9px; border-radius: 99px; font-size: 13px; background: var(--brand-soft); color: var(--brand); }
+  .sec.exp .n { background: var(--bad-soft); color: var(--bad); }
+  .sec-empty { color: var(--sub); font-size: 14px; padding: 6px 2px 4px; }
   .fab { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 18px); width: 58px; height: 58px;
     border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 30px; box-shadow: 0 6px 18px rgba(79,70,229,.4); cursor: pointer; }
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
@@ -221,7 +226,9 @@ function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slic
 
 function calc(m) {
   var t = new Date(); t.setHours(0, 0, 0, 0);
-  var s = p(m.start), e = p(m.expire);
+  // 시트 F열과 같은 기준: 정지가 아니고 만료일이 비어 있으면 '만료'
+  if (!m.paused && !m.expire) return { days: 0, months: 1, status: 'exp' };
+  var s = p(m.start || m.expire), e = p(m.expire);
   var months = (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth() - (e.getDate() < s.getDate() ? 1 : 0);
   if (m.paused) { // 정지 중에는 정지한 날 기준으로 남은 일수를 고정해서 보여줌
     var remain = Math.max(0, Math.round((e - p(m.pausedOn || ymd(t))) / 86400000));
@@ -234,7 +241,7 @@ function calc(m) {
 
 function dayText(c) {
   if (c.status === 'pause') return '⏸ 정지 · 남은 ' + c.days + '일';
-  if (c.status === 'exp') return '만료 ' + (-c.days) + '일 경과';
+  if (c.status === 'exp') return c.expire ? '만료 ' + (-c.days) + '일 경과' : '만료일 없음';
   return c.days === 0 ? 'D-Day' : 'D-' + c.days;
 }
 
@@ -252,13 +259,27 @@ function render() {
   var q = $('q').value.trim().toLowerCase();
   var rows = all.filter(function (m) {
     return (filter === 'all' || m.status === filter) && (!q || m.name.toLowerCase().indexOf(q) >= 0);
-  }).sort(function (a, b) {
+  });
+
+  // 시트 F열 기준으로 나눔: '만료' → 만료회원, 나머지(정지 포함) → 현재회원
+  var cur = rows.filter(function (m) { return m.status !== 'exp'; }).sort(function (a, b) {
     if ((a.status === 'pause') !== (b.status === 'pause')) return a.status === 'pause' ? 1 : -1; // 정지 회원은 맨 아래
     return a.days - b.days;
   });
+  var exp = rows.filter(function (m) { return m.status === 'exp'; }).sort(function (a, b) {
+    return b.days - a.days; // 최근에 만료된 회원부터
+  });
 
-  $('list').innerHTML = rows.length ? '<div class="grid">' + rows.map(card).join('') + '</div>'
-    : '<div class="empty">표시할 회원이 없어요</div>';
+  if (!rows.length) { $('list').innerHTML = '<div class="empty">표시할 회원이 없어요</div>'; return; }
+  var html = '';
+  if (filter !== 'exp') html += section('현재회원', cur, '');
+  if (filter === 'all' || filter === 'exp') html += section('만료회원', exp, 'exp');
+  $('list').innerHTML = html;
+}
+
+function section(title, list, cls) {
+  return '<div class="sec ' + cls + '">' + title + ' <span class="n">' + list.length + '</span></div>' +
+    (list.length ? '<div class="grid">' + list.map(card).join('') + '</div>' : '<div class="sec-empty">해당 회원이 없어요</div>');
 }
 
 function stat(key, label, n, cls) {
